@@ -321,13 +321,15 @@ define Device/generic-m80
 	GPT_RECOVERY := 1
 	# UF896-family baseband: qmi-utils for etc/init.d/uf896-modem-online,
 	# which takes the modem out of factory-test mode at boot.  Battery
-	# (luci-app-battery) and call audio (ufi-voice) as on the mifib-v12.
+	# (luci-app-battery) and call audio (ufi-voice) as on the mifib-v12;
+	# luci-app-ttyd adds the web terminal (Services -> Terminal).
 	DEVICE_PACKAGES := msm89xx-scripts wpad-basic-wolfssl rmtfs uci-usb-gadget \
 		block-mount f2fs-tools tar \
 		msm-firmware-dumper reboot-edl qcom-carrier-autocfg qmi-utils \
 		464xlat kmod-nat46 \
 		diag-efs diag-logtool msm89xx-firmware-upgrade luci-app-update-notify luci-app-led-setup luci-app-battery \
-		kmod-sound-msm8916-voice alsa-utils ufi-voice ufi-voice-asterisk luci-app-ufi-voice
+		kmod-sound-msm8916-voice alsa-utils ufi-voice ufi-voice-asterisk luci-app-ufi-voice \
+		luci-app-ttyd
 endef
 TARGET_DEVICES += generic-m80
 
