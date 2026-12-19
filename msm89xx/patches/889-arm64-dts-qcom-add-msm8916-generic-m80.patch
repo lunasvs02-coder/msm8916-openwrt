@@ -1,0 +1,225 @@
+From: M80 board
+Subject: [PATCH] arm64: dts: qcom: add msm8916-generic-m80 (M80 4G LTE MiFi)
+
+M80 battery pocket router.  LED wiring as on the UF896 (gpio 8/9/10,
+77/78, 81/82, 83, 84, plus 16-19), reset on gpio 35, PM8916 charger and
+voltage-mode BMS, call audio via msm8916-ufi-voice.dtsi, A2 power vote held.
+Derived from the unit's stock QRD SKUH device tree.
+
+--- /dev/null
++++ b/arch/arm64/boot/dts/qcom/msm8916-generic-m80.dts
+@@ -0,0 +1,214 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * M80 4G LTE MiFi (battery pocket router), Qualcomm MSM8916.
++ *
++ * Built from the unit's stock Android 4.4 device tree (build UNF2719,
++ * KTU84P, 2022-06-27).  The stock boot image carries five DTBs; the only one
++ * with the MiFi LED set is "QRD SKUH" (board-id 0x1000b), so that is the one
++ * the bootloader selects on this unit.  Everything below comes from it:
++ *
++ *   LEDs     gpio 8/9/10 red/green/blue, 77/78 charger blue/red,
++ *            81/82 network blue/red, 83 Wi-Fi green, 84 data blue,
++ *            16/17/18/19 alternate indicators (battery bars on some units)
++ *   Reset    gpio 35 "wifi_restore", active low with pull-up
++ *   Battery  PM8916 linear charger + voltage-mode BMS (stock profile
++ *            qrd_skuh_4v35_2100mah, BMS max 4.25 V, charger max 4.35 V)
++ *
++ * The LED wiring is identical to the UF896 board in this tree; this board
++ * adds the battery charger and the call-audio path.
++ */
++
++/dts-v1/;
++
++#include "msm8916-ufi.dtsi"
++#include "msm8916-ufi-voice.dtsi"
++
++#include <dt-bindings/gpio/gpio.h>
++#include <dt-bindings/leds/common.h>
++
++/ {
++	model = "M80 4G LTE MiFi";
++	compatible = "m80,generic", "qcom,msm8916";
++
++	/*
++	 * The fitted cell is not identified (no pack label read yet), and the
++	 * stock values disagree with each other (BMS 4.25 V, charger 4.35 V).
++	 * Charge to 4.20 V at 700 mA: within spec for any single Li-ion /
++	 * Li-polymer cell, 4.2 V or 4.35 V type, at the cost of a little
++	 * capacity on a 4.35 V cell.  luci-app-battery adds its 85 % stop /
++	 * 80 % resume limit on top.  Raise these only after reading the label.
++	 */
++	battery: battery {
++		compatible = "simple-battery";
++		device-chemistry = "lithium-ion-polymer";
++
++		voltage-min-design-microvolt = <3400000>;
++		voltage-max-design-microvolt = <4200000>;
++		charge-full-design-microamp-hours = <2100000>;
++		charge-term-current-microamp = <100000>;
++
++		constant-charge-current-max-microamp = <700000>;
++		constant-charge-voltage-max-microvolt = <4200000>;
++	};
++
++	leds-extra {
++		compatible = "gpio-leds";
++
++		led-charger-blue {
++			function = LED_FUNCTION_CHARGING;
++			color = <LED_COLOR_ID_BLUE>;
++			gpios = <&tlmm 77 GPIO_ACTIVE_HIGH>;
++		};
++
++		led-charger-red {
++			function = LED_FUNCTION_CHARGING;
++			color = <LED_COLOR_ID_RED>;
++			gpios = <&tlmm 78 GPIO_ACTIVE_HIGH>;
++		};
++
++		led-network-blue {
++			function = LED_FUNCTION_WAN;
++			color = <LED_COLOR_ID_BLUE>;
++			gpios = <&tlmm 81 GPIO_ACTIVE_HIGH>;
++		};
++
++		led-network-red {
++			function = LED_FUNCTION_WAN;
++			color = <LED_COLOR_ID_RED>;
++			gpios = <&tlmm 82 GPIO_ACTIVE_HIGH>;
++		};
++
++		led-wifi-green {
++			function = LED_FUNCTION_WLAN;
++			color = <LED_COLOR_ID_GREEN>;
++			gpios = <&tlmm 83 GPIO_ACTIVE_HIGH>;
++		};
++
++		led-data-link-blue {
++			function = LED_FUNCTION_LAN;
++			color = <LED_COLOR_ID_BLUE>;
++			gpios = <&tlmm 84 GPIO_ACTIVE_HIGH>;
++		};
++
++		/*
++		 * Stock names network_R_or_Batt2, network_B_or_Batt3,
++		 * wifi_B_or_charger and charging_led_S: the vendor reuses these
++		 * lines as battery bars or extra colours depending on the case.
++		 * Exposed under neutral names so the LuCI LED page can probe them
++		 * and assign roles once the physical lamps are known.
++		 */
++		led-aux-16 {
++			label = "aux:gpio16";
++			gpios = <&tlmm 16 GPIO_ACTIVE_HIGH>;
++		};
++
++		led-aux-17 {
++			label = "aux:gpio17";
++			gpios = <&tlmm 17 GPIO_ACTIVE_HIGH>;
++		};
++
++		led-aux-18 {
++			label = "aux:gpio18";
++			gpios = <&tlmm 18 GPIO_ACTIVE_HIGH>;
++		};
++
++		led-aux-19 {
++			label = "aux:gpio19";
++			gpios = <&tlmm 19 GPIO_ACTIVE_HIGH>;
++		};
++	};
++};
++
++/* Persistent kernel log (ramoops) -- same region as every other board. */
++&reserved_memory {
++	ramoops@8db00000 {
++		compatible = "ramoops";
++		reg = <0x0 0x8db00000 0x0 0x00100000>;
++		record-size = <0x00040000>;
++		console-size = <0x00040000>;
++		pmsg-size = <0x00040000>;
++		ecc-size = <16>;
++	};
++};
++
++/* Reset pinhole: stock "wifi_restore", gpio 35, active low, pull-up. */
++&button_restart {
++	gpios = <&tlmm 35 GPIO_ACTIVE_LOW>;
++};
++
++&button_default {
++	pins = "gpio35", "gpio107";
++	bias-pull-up;
++};
++
++/* The tri-colour status lamp of the ufi .dtsi, on the stock gpio 8/9/10. */
++&led_r {
++	function = LED_FUNCTION_STATUS;
++	gpios = <&tlmm 8 GPIO_ACTIVE_HIGH>;
++};
++
++&led_g {
++	function = LED_FUNCTION_STATUS;
++	gpios = <&tlmm 9 GPIO_ACTIVE_HIGH>;
++};
++
++&led_b {
++	function = LED_FUNCTION_STATUS;
++	gpios = <&tlmm 10 GPIO_ACTIVE_HIGH>;
++};
++
++/*
++ * Every LED line, as in the stock gpio_led_pins group.  The stock SPI LCD on
++ * BLSP1 QUP3 (gpio 8-11) is disabled in the stock tree, so 8/9/10 are free;
++ * BLSP i2c5/spi5 (gpio 16-19) are disabled in msm8916-ufi.dtsi.
++ */
++&gpio_leds_default {
++	pins = "gpio8", "gpio9", "gpio10",
++	       "gpio16", "gpio17", "gpio18", "gpio19",
++	       "gpio77", "gpio78", "gpio81", "gpio82", "gpio83", "gpio84";
++};
++
++/*
++ * Battery charger and voltage-mode BMS, as on the MF800B: pm8916_charger and
++ * the pm8916_usbin extcon from msm8916-ufi.dtsi share SPMI 0x1300 and the
++ * usb_vbus interrupt, so only one can bind.  Bind the charger; it provides
++ * the USB extcon the HS PHY needs.
++ */
++&pm8916_usbin {
++	status = "disabled";
++};
++
++&pm8916_charger {
++	monitored-battery = <&battery>;
++
++	qcom,fast-charge-safe-voltage = <4200000>;
++	qcom,fast-charge-safe-current = <700000>;
++
++	status = "okay";
++};
++
++&pm8916_bms {
++	monitored-battery = <&battery>;
++	power-supplies = <&pm8916_charger>;
++
++	status = "okay";
++};
++
++/* Peripheral-only USB port, session-valid from the charger extcon. */
++&usb {
++	dr_mode = "peripheral";
++	extcon = <&pm8916_charger>;
++};
++
++&usb_hs_phy {
++	extcon = <&pm8916_charger>;
++};
++
++/*
++ * Keep the modem's A2 (BAM) power vote, as the UF896 profile does: same LED
++ * wiring and vendor baseband family, and releasing the vote wedges the
++ * quiesce handshake on those modems.
++ */
++&bam_dmux {
++	qcom,a2-pin;
++};

@@ -1,0 +1,31 @@
+#!/bin/sh
+# BOARDS: m80
+#
+# M80 lamp roles.  The board has no green WAN or battery lamp: signal is the
+# blue/red network pair (gpio 81/82), data is the blue data-link lamp (84) and
+# charge is the blue/red charger pair (77/78).  The Wi-Fi role already finds
+# green:wlan (83) on its own.  Only roles still on 'auto' are set, so a choice
+# made on the LuCI LED page survives a sysupgrade with kept settings.
+
+[ "$(cat /tmp/sysinfo/board_name 2>/dev/null)" = "m80,generic" ] || exit 0
+
+set_role()
+{
+	local cur
+
+	cur="$(uci -q get "leds.$1.lamp")"
+	[ -z "$cur" ] || [ "$cur" = "auto" ] || return 0
+	uci -q set "leds.$1.lamp=$2"
+}
+
+uci -q get leds.wan >/dev/null || exit 0
+
+set_role wan       blue:wan
+set_role wan_fault red:wan
+set_role data      blue:lan
+set_role bat_green blue:charging
+set_role bat_red   red:charging
+
+uci -q commit leds
+
+exit 0

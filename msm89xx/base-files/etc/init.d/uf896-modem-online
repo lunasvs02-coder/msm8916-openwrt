@@ -10,7 +10,8 @@ start() {
     . /lib/functions.sh
     local board="$(board_name)"
     case "$board" in
-        *uf896*)
+        *uf896*|m80,*)
+            # m80: same vendor baseband family and LED wiring as the UF896.
             ;;
         *)
             return 0
