@@ -1,4 +1,5 @@
 #!/bin/sh /etc/rc.common
+# BOARDS: uf896 m80 -- runtime-gated on board_name in start()
 
 START=60
 
